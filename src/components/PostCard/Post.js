@@ -41,6 +41,7 @@ import { carouselTouchProps } from "../../components/carouselTouch";
 import { useCarouselHeight } from "./PostImage";
 import { saveMediaToGallery } from "../../utils/saveToGallery";
 import { timeAgo } from "../../utils/timeAgo";
+import usePostSettings from "./usePostSettings";
 const API = Config.API_URL;
 const SCREEN_WIDTH = Dimensions.get("window").width;
 const SCREEN_HEIGHT = Dimensions.get("window").height;
@@ -752,12 +753,12 @@ function PostCard({ p, onDeleted, pendingSheet = null }) {
     const [slideIndex, setSlideIndex] = useState(0);
   const caption = getSlideCaption(p, slideIndex);
 
-  const hideLikeCount = !!p?.hideLikeCount;
-  const hideCommentCount = !!p?.hideCommentCount;
-  const disableDownload = !!p?.disableDownload;
-  const disableComments = !!p?.disableComments;
+   const { hideLikeCount, hideCommentCount, disableDownload, disableComments, buildSettingsOptions } =
+    usePostSettings(p, isOwner);
   const canDownload = !disableDownload || isOwner;
   const canComment = !disableComments || isOwner;
+  const allMenuOptions = [...menuOptions, ...buildSettingsOptions(menu)];
+  const pressMenuOption = (opt) => (opt.custom ? opt.action() : handleMenuAction(opt));
 
   useEffect(() => {
     if (!p?._id) return;
@@ -979,12 +980,12 @@ const onCollabResponded = ({ postId }) => {
               <Icon name="ellipsis-v" size={15} color="#555" />
             </TouchableOpacity>
             <AnchoredMenu visible={menu.visible} coords={menu.coords} onClose={menu.close}>
-              {menuOptions.map((opt, i) => (
+                           {allMenuOptions.map((opt, i) => (
                 <TouchableOpacity
                   key={opt.key}
                   disabled={opt.disabled}
-                  onPress={() => handleMenuAction(opt)}
-                  style={[styles.menuItem, i === menuOptions.length - 1 && { borderBottomWidth: 0 }]}
+                  onPress={() => pressMenuOption(opt)}
+                  style={[styles.menuItem, i === allMenuOptions.length - 1 && { borderBottomWidth: 0 }]}
                 >
                   <Text style={{ fontSize: 14, fontWeight: "500", color: opt.disabled ? "#888" : opt.danger ? "#e53935" : "#333" }}>
                     {opt.label}
@@ -1108,7 +1109,7 @@ const onCollabResponded = ({ postId }) => {
         </BottomSheet>
       )}
 
-      {showComments && (
+       {showComments && canComment && (
         <BottomSheet
         scrollable={false}
           title={`Comments (${formatCount(comments.length)})`}

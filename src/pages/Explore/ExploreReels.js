@@ -44,7 +44,7 @@ import ShareSheet from "../../components/PostCard/ShareSheet";
 import SocialioVideoAd from "../../components/Ads/SocialioVideoAd";
 import { useFollowStore, initFollowStore, addFollowing, removeFollowing } from "../Profile/UseFollowState";
 import { isPostSaved, toggleSavedPost, subscribeSavedPosts } from "../../components/State/SavedPostStore";
-
+import usePostSettings from "../../components/PostCard/usePostSettings";
 const API = Config.API_URL;
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const DOUBLE_TAP_DELAY = 300;
@@ -604,10 +604,8 @@ function ExploreReelCard({ p = {}, isVisible: isVisibleProp, onBlock, onDeleted,
   const isPrivate = p?.author?.isPrivate ?? false;
   const isOwner = MY_ID === authorId?.toString();
 
-  const hideLikeCount = !!p?.hideLikeCount;
-  const hideCommentCount = !!p?.hideCommentCount;
-  const disableDownload = !!p?.disableDownload;
-  const disableComments = !!p?.disableComments;
+  const { hideLikeCount, hideCommentCount, disableDownload, disableComments, buildSettingsOptions } =
+    usePostSettings(p, isOwner);
   const canDownload = !disableDownload || isOwner;
   const canComment = !disableComments || isOwner;
 
@@ -715,7 +713,8 @@ const isDownloadingRef = useRef(false);
     onBlock,
     onDeleted,
   });
-
+  const allMenuOptions = [...menuOptions, ...buildSettingsOptions(menu)];
+  const pressMenuOption = (opt) => (opt.custom ? opt.action() : handleMenuAction(opt));
 
   // ── NEW: full collaborator roster (author + accepted collaborators),
   // used by the CollabListSheet — same shape as likedByUsers/viewedByUsers.
@@ -1127,12 +1126,12 @@ const isDownloadingRef = useRef(false);
               <Modal transparent visible={menu.visible} animationType="fade" onRequestClose={menu.close}>
                 <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={menu.close}>
                   <View style={[S.menu, menu.upwardStyle]} onLayout={menu.onMenuLayout}>
-                    {menuOptions.map((opt, i) => (
+                                      {allMenuOptions.map((opt, i) => (
                       <TouchableOpacity
                         key={opt.key}
                         disabled={opt.disabled}
-                        onPress={() => handleMenuAction(opt)}
-                        style={[S.menuItem, i === menuOptions.length - 1 && { borderBottomWidth: 0 }]}
+                        onPress={() => pressMenuOption(opt)}
+                        style={[S.menuItem, i === allMenuOptions.length - 1 && { borderBottomWidth: 0 }]}
                       >
                         <Text style={{ color: opt.disabled ? "#888" : opt.danger ? "#ff5555" : "#fff", fontSize: 14 }}>{opt.label}</Text>
                       </TouchableOpacity>

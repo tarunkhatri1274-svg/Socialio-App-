@@ -58,6 +58,7 @@ import { useBlockedIds, subscribeBlocked } from "../../components/State/BlockSto
 import { timeAgo } from "../../utils/timeAgo";
 import { useCarouselHeight } from "../../components/PostCard/PostImage";
 import LinkifiedText from "../../components/PostCard/LinkifiedText";
+import usePostSettings from "../../components/PostCard/usePostSettings";
 const API = Config.API_URL;
 const SCREEN_WIDTH = Dimensions.get("window").width;
 // FIX: needed to size the bottom sheet with a real height instead of
@@ -599,10 +600,8 @@ function ImagePostCard({ p, navigation, onBlock, onNotInterested, onHide, onDele
   const authorHasStory = storyAuthorIds?.has(authorId?.toString());
   const authorStoryState = authorHasStory ? (seenStoryIds?.has(authorId?.toString()) ? "seen" : "unseen") : null;
 const isDownloadingRef = useRef(false);
-  const hideLikeCount = !!p?.hideLikeCount;
-  const hideCommentCount = !!p?.hideCommentCount;
-  const disableDownload = !!p?.disableDownload;
-  const disableComments = !!p?.disableComments;
+   const { hideLikeCount, hideCommentCount, disableDownload, disableComments, buildSettingsOptions } =
+    usePostSettings(p, isOwner);
   const canDownload = !disableDownload || isOwner;
   const canComment = !disableComments || isOwner;
 
@@ -636,7 +635,7 @@ const isDownloadingRef = useRef(false);
     onNotInterested,
     onHide,
   });
-
+  const allMenuOptions = [...menuOptions, ...buildSettingsOptions(menu)];
   const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [collaborators, setCollaborators] = useState(p?.collaborators ?? []);
     const [slideIndex, setSlideIndex] = useState(0);
@@ -825,12 +824,12 @@ const isDownloadingRef = useRef(false);
               <Icon name="ellipsis-v" size={14} color="#555" />
             </TouchableOpacity>
             <AnchoredMenu visible={menu.visible} coords={menu.coords} onClose={menu.close}>
-              {menuOptions.map((opt, i) => (
+              {allMenuOptions.map((opt, i) => (
                 <TouchableOpacity
                   key={i}
                   onPress={opt.action}
                   disabled={opt.label === "Blocked"}
-                  style={[styles.dropdownItem, i === menuOptions.length - 1 && { borderBottomWidth: 0 }]}
+                  style={[styles.dropdownItem, i === allMenuOptions.length - 1 && { borderBottomWidth: 0 }]}
                 >
                   <Text style={{ fontSize: 14, fontWeight: "500", color: opt.color }}>{opt.label}</Text>
                 </TouchableOpacity>
@@ -914,9 +913,8 @@ function TextPostCard({ p, navigation, onBlock, onNotInterested, onHide, onDelet
   const authorHasStory = storyAuthorIds?.has(authorId?.toString());
   const authorStoryState = authorHasStory ? (seenStoryIds?.has(authorId?.toString()) ? "seen" : "unseen") : null;
 
-  const hideLikeCount = !!p?.hideLikeCount;
-  const hideCommentCount = !!p?.hideCommentCount;
-  const disableComments = !!p?.disableComments;
+   const { hideLikeCount, hideCommentCount, disableComments, buildSettingsOptions } =
+    usePostSettings(p, isOwner, { includeDownload: false });
   const canComment = !disableComments || isOwner;
 
   const [likeCount, setLikeCount] = useState(p?.likes?.length || 0);
@@ -950,7 +948,7 @@ function TextPostCard({ p, navigation, onBlock, onNotInterested, onHide, onDelet
     onNotInterested,
     onHide,
   });
-
+  const allMenuOptions = [...menuOptions, ...buildSettingsOptions(menu)];
   const [showHeartBurst, setShowHeartBurst] = useState(false);
   const [sharesCount, setSharesCount] = useState(shareCount(p?.shares) ?? p?.sharesCount ?? 0);
   const [collaborators, setCollaborators] = useState(p?.collaborators ?? []);
@@ -1114,12 +1112,12 @@ function TextPostCard({ p, navigation, onBlock, onNotInterested, onHide, onDelet
             <Icon name="ellipsis-h" size={14} color="#666" />
           </TouchableOpacity>
           <AnchoredMenu visible={menu.visible} coords={menu.coords} onClose={menu.close}>
-            {menuOptions.map((opt, i) => (
+            {allMenuOptions.map((opt, i) => (
               <TouchableOpacity
                 key={i}
                 onPress={opt.action}
                 disabled={opt.label === "Blocked"}
-                style={[styles.dropdownItem, i === menuOptions.length - 1 && { borderBottomWidth: 0 }]}
+                style={[styles.dropdownItem, i === allMenuOptions.length - 1 && { borderBottomWidth: 0 }]}
               >
                 <Text style={{ fontSize: 14, fontWeight: "500", color: opt.color }}>{opt.label}</Text>
               </TouchableOpacity>

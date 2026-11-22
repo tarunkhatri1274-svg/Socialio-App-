@@ -43,7 +43,7 @@ import CommentSection from "./CommentSection";
 import ShareSheet from "./ShareSheet";
 import { useFollowStore, initFollowStore, addFollowing, removeFollowing } from "../../pages/Profile/UseFollowState";
 import { isPostSaved, toggleSavedPost, subscribeSavedPosts } from "../State/SavedPostStore";
-
+import usePostSettings from "./usePostSettings";
 const API = Config.API_URL;
 const SCREEN_WIDTH = Dimensions.get("window").width;
 const SCREEN_HEIGHT = Dimensions.get("window").height;
@@ -627,10 +627,8 @@ function Videopost({
 );
 const isOwner = MY_ID === p?.author?._id?.toString() || MY_ID === p?.author?.toString() || isCollaborator;
 
-  const hideLikeCount = !!p?.hideLikeCount;
-  const hideCommentCount = !!p?.hideCommentCount;
-  const disableDownload = !!p?.disableDownload;
-  const disableComments = !!p?.disableComments;
+  const { hideLikeCount, hideCommentCount, disableDownload, disableComments, buildSettingsOptions } =
+    usePostSettings(p, MY_ID === authorId);
   const canDownload = !disableDownload || isOwner;
   const canComment = !disableComments || isOwner;
 
@@ -743,7 +741,8 @@ const isDownloadingRef = useRef(false);
     onBlock,
     onDeleted,
   });
-
+  const allMenuOptions = [...menuOptions, ...buildSettingsOptions(menu)];
+  const pressMenuOption = (opt) => (opt.custom ? opt.action() : handleMenuAction(opt));
   const profilePic = p?.author?.profilePic;
   const caption = p?.caption || p?.desc || "";
 
@@ -1195,12 +1194,12 @@ socket.on(`post:${p._id}:likes`, onLikes);
               <Modal transparent visible={menu.visible} animationType="fade" onRequestClose={menu.close}>
                 <TouchableOpacity style={{ flex: 1 }} activeOpacity={1} onPress={menu.close}>
                   <View style={[S.menu, menu.upwardStyle]} onLayout={menu.onMenuLayout}>
-                    {menuOptions.map((opt, i) => (
+                                        {allMenuOptions.map((opt, i) => (
                       <TouchableOpacity
                         key={opt.key}
                         disabled={opt.disabled}
-                        onPress={() => handleMenuAction(opt)}
-                        style={[S.menuItem, i === menuOptions.length - 1 && { borderBottomWidth: 0 }]}
+                        onPress={() => pressMenuOption(opt)}
+                        style={[S.menuItem, i === allMenuOptions.length - 1 && { borderBottomWidth: 0 }]}
                       >
                         <Text style={{ color: opt.disabled ? "#888" : opt.danger ? "#ff5555" : "#fff", fontSize: 14 }}>{opt.label}</Text>
                       </TouchableOpacity>

@@ -34,6 +34,7 @@ import { isPostSaved, toggleSavedPost, subscribeSavedPosts } from "../State/Save
 import { carouselTouchProps } from "../../components/carouselTouch";
 import { timeAgo } from "../../utils/timeAgo";
 import LinkifiedText from "./LinkifiedText";
+import usePostSettings from "./usePostSettings";
 const API = Config.API_URL;
 // FIX: this file never imported/measured screen dimensions at all, so
 // there was nothing to size the sheet against. Added the same
@@ -615,9 +616,8 @@ function PostCard({ post, isFirst, onDeleted, onLayout, pendingSheet = null }) {
   // button at all (text posts never had one), so disableDownload has
   // nothing to enforce here — read only for data-shape consistency with
   // the other post types.
-  const hideLikeCount = !!post?.hideLikeCount;
-  const hideCommentCount = !!post?.hideCommentCount;
-  const disableComments = !!post?.disableComments;
+  const { hideLikeCount, hideCommentCount, disableComments, buildSettingsOptions } =
+    usePostSettings(post, isOwner, { includeDownload: false });
   const canComment = !disableComments || isOwner;
 
   const [likeCount, setLikeCount] = useState(post?.likes?.length || 0);
@@ -686,7 +686,7 @@ const [sharesCount, setSharesCount] = useState(post?.shares?.length ?? post?.sha
     onCollaboratorsChange: setCollaborators,
     onDeleted,
   });
-
+  const allMenuOptions = [...menuOptions, ...buildSettingsOptions(menu)];
 
   useEffect(() => {
     if (!post?._id) return;
@@ -849,12 +849,12 @@ const goToProfile = (id) => {
             <Icon name="ellipsis-h" size={15} color="#666" />
           </TouchableOpacity>
           <AnchoredMenu visible={menu.visible} coords={menu.coords} onClose={menu.close}>
-            {menuOptions.map((opt, i) => (
+            {allMenuOptions.map((opt, i) => (
               <TouchableOpacity
                 key={i}
                 disabled={opt.disabled}
                 onPress={opt.action}
-                style={[styles.menuItem, i === menuOptions.length - 1 && { borderBottomWidth: 0 }]}
+                style={[styles.menuItem, i === allMenuOptions.length - 1 && { borderBottomWidth: 0 }]}
               >
                 <Icon name={opt.icon} size={13} color={opt.color} />
                 <Text style={{ fontSize: 14, fontWeight: "500", color: opt.color }}>{opt.label}</Text>

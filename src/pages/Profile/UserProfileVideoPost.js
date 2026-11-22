@@ -45,7 +45,7 @@ import { saveMediaToGallery } from "../../utils/saveToGallery";
 import usePostOptions from "../../components/PostCard/usePostOptions";
 import { recordPostView } from "../../components/State/ViewStore";
 import { useBlockedIds } from "../../components/State/BlockStore";
-
+import usePostSettings from "../../components/PostCard/usePostSettings";
 const API = Config.API_URL; // swap for your RN env config
 const { height: SCREEN_H, width: SCREEN_W } = Dimensions.get("window");
 
@@ -517,10 +517,8 @@ function ProfileVideoCard({ p = {}, onBlock, onDeleted, isOwner, isVisible: isVi
 
   const authorId = p?.author?._id || p?.author;
 
-  const hideLikeCount = !!p?.hideLikeCount;
-  const hideCommentCount = !!p?.hideCommentCount;
-  const disableDownload = !!p?.disableDownload;
-  const disableComments = !!p?.disableComments;
+  const { hideLikeCount, hideCommentCount, disableDownload, disableComments, buildSettingsOptions } =
+    usePostSettings(p, MY_ID === authorId?.toString());
   const canDownload = !disableDownload || isOwner;
   const canComment = !disableComments || isOwner;
 
@@ -626,7 +624,8 @@ function ProfileVideoCard({ p = {}, onBlock, onDeleted, isOwner, isVisible: isVi
     onBlock,
     onDeleted,
   });
-
+  const allMenuOptions = [...menuOptions, ...buildSettingsOptions({ close: () => setMenuOpen(false) })];
+  const pressMenuOption = (opt) => (opt.custom ? opt.action() : handleMenuAction(opt));
   const profilePic = p?.author?.profilePic;
   const caption = p?.caption || p?.desc || "";
 
@@ -1065,8 +1064,8 @@ const videoSource = useMemo(
           </TouchableOpacity>
           {menuOpen && (
             <View style={S.menu}>
-              {menuOptions.map((opt) => (
-                <TouchableOpacity key={opt.key} onPress={() => handleMenuAction(opt)} style={S.menuItemBtn} disabled={opt.disabled}>
+                           {allMenuOptions.map((opt) => (
+                <TouchableOpacity key={opt.key} onPress={() => pressMenuOption(opt)} style={S.menuItemBtn} disabled={opt.disabled}>
                   <Text style={{ color: opt.disabled ? "#888" : opt.danger ? "#ff5555" : "#fff", fontSize: 14 }}>{opt.label}</Text>
                 </TouchableOpacity>
               ))}
