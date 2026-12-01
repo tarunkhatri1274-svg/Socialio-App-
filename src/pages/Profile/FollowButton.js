@@ -15,6 +15,7 @@ import { useFollowAction } from "./UseFollowAction";
 //     isPrivate={post.author.isPrivate}
 //     isOwner={isOwner}
 //     isBlocked={isBlocked}
+//     followsMe={followsMe}   // true → shows "Follow Back" until you follow
 //     onChange={(id, followed) => { ...optional side effect... }}
 //     variant="pill" // "pill" (default, light bg) | "outline" (dark video overlay style)
 //   />
@@ -24,6 +25,7 @@ export default function FollowButton({
   isPrivate,
   isOwner,
   isBlocked,
+  followsMe = false,
   onChange,
   variant = "pill",
   style: extraStyle = {},
@@ -51,7 +53,9 @@ export default function FollowButton({
       activeOpacity={0.7}
       style={[...baseStyle, busy && styles.busy, extraStyle]}
     >
-      <Text style={textStyle}>{busy ? "…" : label}</Text>
+      <Text style={textStyle}>
+        {busy ? "…" : followsMe && status === "none" ? "Follow Back" : label}
+      </Text>
     </TouchableOpacity>
   );
 }

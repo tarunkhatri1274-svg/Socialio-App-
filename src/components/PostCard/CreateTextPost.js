@@ -267,11 +267,13 @@ function CreateTextPost({ onPost }) {
         </TouchableOpacity>
         <Text style={styles.topTitle}>New Post</Text>
         <TouchableOpacity
-          style={[styles.postBtn, { opacity: text.trim() || images.length > 0 ? 1 : 0.4 }]}
+          style={[styles.postBtn, { opacity: loading ? 0.7 : text.trim() || images.length > 0 ? 1 : 0.4 }]}
           onPress={uploadtextpost}
-          disabled={!text.trim() && images.length === 0}
+          disabled={loading || (!text.trim() && images.length === 0)}
         >
-          <Text style={{ color: "#fff", fontWeight: "600", fontSize: 14 }}>Post</Text>
+          <Text style={{ color: "#fff", fontWeight: "600", fontSize: 14 }}>
+            {loading ? "Posting..." : "Post"}
+          </Text>
         </TouchableOpacity>
       </View>
 

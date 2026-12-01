@@ -37,6 +37,7 @@ import MuteMenu from "./MuteMenu";
 import { ProfileHeaderSkeleton, ProfileGridSkeleton } from "../../components/Skeleton/ProfileSkeleton";
 import { useRefresh, useSwipeTabs } from "../../hooks/useRefreshAndSwipe";
 import LinkifiedText from "../../components/PostCard/LinkifiedText";
+import AllPostsGrid from "./AllPostsGrid";
 const API = Config.API_URL;
 
 // ── Count formatter ──────────────────────────────────────────────────────
@@ -168,7 +169,7 @@ function VideoGridThumb({ video, style, resizeMode = "cover" }) {
 }
 
 // ── Tab order used for horizontal swipe navigation ──────────────────────────
-const PROFILE_TAB_ORDER = ["posts", "Shorts", "text"];
+const PROFILE_TAB_ORDER = ["all", "posts", "Shorts", "text"];
 
 // ── Main Component ──────────────────────────────────────────────────────
 function UserProfileView() {
@@ -191,7 +192,7 @@ function UserProfileView() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  const [activeTab, setActiveTab] = useState("posts");
+  const [activeTab, setActiveTab] = useState("all");
   const consumedReturnTabForUserRef = useRef(null);
 
   // Smooth swipe between Posts / Shorts / Text sub-tabs
@@ -213,7 +214,7 @@ function UserProfileView() {
             await AsyncStorage.removeItem(key);
             setActiveTab(remembered);
           } else {
-            setActiveTab("posts");
+            setActiveTab("all");
             await AsyncStorage.removeItem(`userProfileReturnPostId_${userId}`);
           }
         } catch (err) {
@@ -238,6 +239,13 @@ function UserProfileView() {
 
   const { status: followState, handleFollowBtn, busy: followBusy } =
     useFollowAction(userId, { isPrivate });
+
+  // Does this profile's owner follow ME? Drives the "Follow Back" label.
+  // The _id check avoids using the previous profile's data while switching.
+  const followsMe =
+    !!myId &&
+    user?._id === userId &&
+    (user?.following ?? []).some((f) => String(f?._id ?? f) === myId);
 
   const canSeeFollowList = !isPrivate || followState === "following";
   const canSeePosts = !isPrivate || followState === "following";
@@ -532,6 +540,22 @@ function UserProfileView() {
       }
     };
 
+    // Keep "Follow Back" live: this profile's owner follows / unfollows me
+    // while I'm looking at their page.
+    const setFollowsMe = (follows) => {
+      setUser(prev => {
+        if (!prev || prev._id !== userId) return prev;
+        const others = (prev.following ?? []).filter(f => String(f?._id ?? f) !== myId);
+        return { ...prev, following: follows ? [...others, { _id: myId }] : others };
+      });
+    };
+    const onTheyFollowedMe = ({ fromUserId }) => {
+      if (fromUserId === userId) setFollowsMe(true);
+    };
+    const onTheyUnfollowedMe = ({ fromUserId, toUserId }) => {
+      if (fromUserId === userId && toUserId === myId) setFollowsMe(false);
+    };
+
     const onNewPost = ({ post }) => {
       if ((post?.author?._id ?? post?.author)?.toString() === userId) {
         setPosts(prev => [post, ...prev]);
@@ -555,6 +579,8 @@ function UserProfileView() {
     socket.on("followAccepted", onFollowAccepted);
     socket.on("userUnfollowed", onUserUnfollowed);
     socket.on("userFollowed", onUserFollowed);
+    socket.on("newFollower", onTheyFollowedMe);
+    socket.on("userUnfollowed", onTheyUnfollowedMe);
     socket.on("newPost", onNewPost);
     socket.on("postDeleted", onPostDeleted);
     socket.on("collabResponded", onCollabResponded);
@@ -567,6 +593,8 @@ function UserProfileView() {
       socket.off("followAccepted", onFollowAccepted);
       socket.off("userUnfollowed", onUserUnfollowed);
       socket.off("userFollowed", onUserFollowed);
+      socket.off("newFollower", onTheyFollowedMe);
+      socket.off("userUnfollowed", onTheyUnfollowedMe);
       socket.off("newPost", onNewPost);
       socket.off("postDeleted", onPostDeleted);
       socket.off("collabResponded", onCollabResponded);
@@ -830,6 +858,7 @@ function UserProfileView() {
               isPrivate={isPrivate}
               isOwner={isOwnProfile}
               isBlocked={isBlocked}
+              followsMe={followsMe}
             />
             {!isBlocked && (
               <TouchableOpacity style={[styles.messageBtn, messageBusy && { opacity: 0.6 }]} onPress={handleMessageClick} disabled={messageBusy}>
@@ -867,7 +896,7 @@ function UserProfileView() {
         ) : (
           <>
             <View style={styles.tabs}>
-              {["posts", "Shorts", "text"].map(tab => (
+              {PROFILE_TAB_ORDER.map(tab => (
                 <TouchableOpacity key={tab} onPress={() => setActiveTab(tab)}>
                   <Text style={activeTab === tab ? styles.activeTab : styles.inactiveTab}>
                     {tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -879,6 +908,17 @@ function UserProfileView() {
             {/* ── Tab content: slides with your finger ── */}
             <View style={{ overflow: "hidden" }} {...tabSwipe.panHandlers}>
               <Animated.View style={{ padding: 10, transform: [{ translateX: tabSwipe.x }] }}>
+                {activeTab === "all" && (
+                  <AllPostsGrid
+                    posts={visiblePosts}
+                    navigation={navigation}
+                    ownerUserId={userId}
+                    returnTabKey={`userProfileReturnTab_${userId}`}
+                    returnPostKey={`userProfileReturnPostId_${userId}`}
+                    itemRefs={itemRefs}
+                    VideoThumb={VideoGridThumb}
+                  />
+                )}
                 {activeTab === "posts" && <Posts posts={visiblePosts} navigation={navigation} userId={userId} itemRefs={itemRefs} />}
                 {activeTab === "Shorts" && <Shorts posts={visiblePosts} userId={userId} navigation={navigation} itemRefs={itemRefs} />}
                 {activeTab === "text" && <TextPosts posts={visiblePosts} navigation={navigation} userId={userId} itemRefs={itemRefs} />}

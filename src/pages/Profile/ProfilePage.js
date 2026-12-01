@@ -36,6 +36,7 @@ import { apiFetch } from "../../api/authToken";
 import { consumePendingOpenMemory } from "../Activity/ActivityPage";
 import { useRefresh, useSwipeTabs } from "../../hooks/useRefreshAndSwipe";
 import LinkifiedText from "../../components/PostCard/LinkifiedText";
+import AllPostsGrid from "./AllPostsGrid";
 const API = Config.API_URL;
 
 // ── Count formatter (1000 -> 1K, 1500000 -> 1.5M, etc.) ─────────────────────
@@ -107,13 +108,13 @@ function VideoGridThumb({ video, style, resizeMode = "cover" }) {
 }
 
 // ── Tab order used for horizontal swipe navigation ──────────────────────────
-const PROFILE_TAB_ORDER = ["posts", "Shorts", "text"];
+const PROFILE_TAB_ORDER = ["all", "posts", "Shorts", "text"];
 
 function Profilepage() {
   const navigation = useNavigation();
 
   const [posts, setPosts] = useState([]);
-  const [activeTab, setActiveTab] = useState("posts");
+  const [activeTab, setActiveTab] = useState("all");
 
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -313,7 +314,7 @@ function Profilepage() {
 
   useEffect(() => {
     return subscribeTabReload("Profile", () => {
-      setActiveTab("posts");
+      setActiveTab("all");
       scrollViewRef.current?.scrollTo?.({ y: 0, animated: true });
       onRefresh();
     });
@@ -847,7 +848,7 @@ function Profilepage() {
 
         {/* ── Tabs ── */}
         <View style={styles.tabs}>
-          {["posts", "Shorts", "text"].map((tab) => (
+          {PROFILE_TAB_ORDER.map((tab) => (
             <TouchableOpacity key={tab} onPress={() => setActiveTab(tab)}>
               <Text style={activeTab === tab ? styles.activeTab : styles.inactiveTab}>
                 {tab.charAt(0).toUpperCase() + tab.slice(1)}
@@ -859,6 +860,17 @@ function Profilepage() {
         {/* ── Tab content: slides with your finger ── */}
         <View style={{ overflow: "hidden" }} {...tabSwipe.panHandlers}>
           <Animated.View style={{ padding: 10, transform: [{ translateX: tabSwipe.x }] }}>
+            {activeTab === "all" && (
+              <AllPostsGrid
+                posts={posts}
+                navigation={navigation}
+                ownerUserId={user?._id}
+                returnTabKey="profileReturnTab"
+                returnPostKey="profileReturnPostId"
+                itemRefs={itemRefs}
+                VideoThumb={VideoGridThumb}
+              />
+            )}
             {activeTab === "posts" && <Posts posts={posts} navigation={navigation} itemRefs={itemRefs} />}
             {activeTab === "Shorts" && <Shorts posts={posts} userId={user?._id} navigation={navigation} itemRefs={itemRefs} />}
             {activeTab === "text" && <TextPosts posts={posts} navigation={navigation} itemRefs={itemRefs} />}
