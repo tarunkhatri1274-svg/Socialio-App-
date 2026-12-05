@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -24,14 +24,14 @@ import { apiFetch } from "../../api/authToken";
 
 const API = Config.API_URL;
 // ── Tab order used for horizontal swipe navigation ──────────────────────────
-const SAVED_TAB_ORDER = ["posts", "videos", "texts"];
+const SAVED_TAB_ORDER = ["all", "posts", "videos", "texts"];
 const SWIPE_HORIZONTAL_THRESHOLD = 12; // px moved before we commit to a horizontal gesture
 const SWIPE_DIRECTION_RATIO = 2;       // how much more horizontal than vertical movement is required
 const SWIPE_RELEASE_THRESHOLD = 50;    // px needed on release to actually change tabs
 
 function SavedPage() {
   const navigation = useNavigation();
-  const [activeTab, setActiveTab] = useState("posts");
+  const [activeTab, setActiveTab] = useState("all");
   const [savedPosts, setSavedPosts] = useState([]);
   const [savedVideos, setSavedVideos] = useState([]);
   const [savedTexts, setSavedTexts] = useState([]);
@@ -182,6 +182,7 @@ const tabSwipe = useSwipeTabs({ order: SAVED_TAB_ORDER, activeTab, setActiveTab 
     useCallback(() => {
       let cancelled = false;
       const list =
+        activeTab === "all"    ? savedAll    :
         activeTab === "posts"  ? savedPosts  :
         activeTab === "videos" ? savedVideos :
         savedTexts;
@@ -211,10 +212,20 @@ const tabSwipe = useSwipeTabs({ order: SAVED_TAB_ORDER, activeTab, setActiveTab 
       })();
 
       return () => { cancelled = true; };
-    }, [activeTab, savedPosts, savedVideos, savedTexts])
+    }, [activeTab, savedAll, savedPosts, savedVideos, savedTexts])
+  );
+
+  // Everything saved, newest post first (saved items carry no "saved at" time).
+  const savedAll = useMemo(
+    () =>
+      [...savedPosts, ...savedVideos, ...savedTexts].sort(
+        (a, b) => new Date(b?.createdAt || 0) - new Date(a?.createdAt || 0)
+      ),
+    [savedPosts, savedVideos, savedTexts]
   );
 
   const tabs = [
+    { key: "all", icon: "layers", label: "All" },
     { key: "posts", icon: "grid", label: "Posts" },
     { key: "videos", icon: "video", label: "Videos" },
     { key: "texts", icon: "file-text", label: "Text" },
@@ -225,14 +236,14 @@ const handleUnsave = (post) => {
   toggleSavedPost(post);
 };
 
-  const goToPost = async (post, allPosts) => {
-    await AsyncStorage.setItem("savedPageReturnTab", "posts");
+  const goToPost = async (post, allPosts, tab = "posts") => {
+    await AsyncStorage.setItem("savedPageReturnTab", tab);
     await AsyncStorage.setItem("savedPageReturnPostId", post._id);
     navigation.navigate("PostDetail", { post, allPosts });
   };
 
-  const goToVideo = async (video, allVideos) => {
-    await AsyncStorage.setItem("savedPageReturnTab", "videos");
+  const goToVideo = async (video, allVideos, tab = "videos") => {
+    await AsyncStorage.setItem("savedPageReturnTab", tab);
     await AsyncStorage.setItem("savedPageReturnPostId", video._id);
     navigation.navigate("ProfileReel", {
       video,
@@ -241,8 +252,8 @@ const handleUnsave = (post) => {
     });
   };
 
-  const goToText = async (post, allPosts) => {
-    await AsyncStorage.setItem("savedPageReturnTab", "texts");
+  const goToText = async (post, allPosts, tab = "texts") => {
+    await AsyncStorage.setItem("savedPageReturnTab", tab);
     await AsyncStorage.setItem("savedPageReturnPostId", post._id);
     navigation.navigate("TextPost", { post, allPosts });
   };
@@ -292,6 +303,19 @@ const handleUnsave = (post) => {
         />
       }
     >
+      {activeTab === "all" && (
+        <AllGrid
+          items={savedAll}
+          images={savedPosts}
+          videos={savedVideos}
+          texts={savedTexts}
+          onPost={goToPost}
+          onVideo={goToVideo}
+          onText={goToText}
+          onUnsave={handleUnsave}
+          itemRefs={itemRefs}
+        />
+      )}
       {activeTab === "posts" && (
         <PostsGrid posts={savedPosts} onPress={goToPost} onUnsave={handleUnsave} itemRefs={itemRefs} />
       )}
@@ -306,6 +330,104 @@ const handleUnsave = (post) => {
 </View>
       </View>
     
+  );
+}
+
+/* ── All Grid: squares (image/video) 3 per row, text posts as full-width cards ── */
+function buildRows(list) {
+  const rows = [];
+  let open = null;
+  for (const p of list) {
+    if (p.postType === "text") {
+      rows.push({ key: p._id, text: p });
+      continue;
+    }
+    if (!open || open.tiles.length === 3) {
+      open = { key: p._id, tiles: [] };
+      rows.push(open);
+    }
+    open.tiles.push(p);
+  }
+  return rows;
+}
+
+function AllGrid({ items, images, videos, texts, onPost, onVideo, onText, onUnsave, itemRefs }) {
+  if (items.length === 0) return <Empty message="Nothing saved yet 📌" />;
+  const setRef = (id) => (el) => { itemRefs.current[id] = el; };
+
+  return (
+    <View style={{ padding: GRID_GAP }}>
+      {buildRows(items).map((row) => {
+        if (row.text) {
+          const post = row.text;
+          const shown = (post.media || []).filter((m) => m?.url).slice(0, 2);
+          return (
+            <View key={row.key} ref={setRef(post._id)} collapsable={false} style={{ padding: GRID_GAP / 2 }}>
+              <TouchableOpacity
+                activeOpacity={0.9}
+                style={[styles.textCard, { minHeight: 150, padding: 14, gap: 10, borderRadius: 18, borderWidth: 1.5, borderColor: "#e2e2e2" }]}
+                onPress={() => onText(post, texts, "all")}
+              >
+                <Text style={{ fontWeight: "600", fontSize: 13, color: "#111", paddingRight: 34 }}>
+                  {post?.author?.username || post?.username}
+                </Text>
+                {!!post?.text && <Text style={{ fontSize: 14, lineHeight: 21, color: "#111" }} numberOfLines={4}>{post.text}</Text>}
+                {shown.length > 0 && (
+                  <View style={{ flexDirection: "row", gap: 6 }}>
+                    {shown.map((m, i) => (
+                      <View key={i} style={{ flex: 1, height: 140, borderRadius: 12, overflow: "hidden", backgroundColor: "#f0f0f0" }}>
+                        {m.type === "video"
+                          ? <VideoGridThumb video={{ media: [m] }} style={{ width: "100%", height: "100%" }} />
+                          : <Image source={{ uri: m.url }} style={{ width: "100%", height: "100%" }} />}
+                        {m.type === "video" && (
+                          <View style={styles.videoOverlay} pointerEvents="none">
+                            <FeatherIcon name="play" size={18} color="#fff" />
+                          </View>
+                        )}
+                      </View>
+                    ))}
+                  </View>
+                )}
+                <TouchableOpacity
+                  onPress={(e) => { e.stopPropagation?.(); onUnsave(post); }}
+                  style={[styles.unsaveBtn, { top: 10, right: 10, width: 26, height: 26 }]}
+                >
+                  <Text style={[styles.unsaveBtnText, { fontSize: 13 }]}>✕</Text>
+                </TouchableOpacity>
+              </TouchableOpacity>
+            </View>
+          );
+        }
+        return (
+          <View key={row.key} style={{ flexDirection: "row" }}>
+            {row.tiles.map((post) => {
+              const isVideo = post.postType === "video";
+              return (
+                <View key={post._id} ref={setRef(post._id)} collapsable={false} style={styles.gridCell}>
+                  <TouchableOpacity
+                    activeOpacity={0.9}
+                    style={{ flex: 1, borderRadius: 12, overflow: "hidden" }}
+                    onPress={() => (isVideo ? onVideo(post, videos, "all") : onPost(post, images, "all"))}
+                  >
+                    {isVideo
+                      ? <VideoGridThumb video={post} style={styles.gridImage} />
+                      : <Image source={{ uri: post?.media?.[0]?.url }} style={styles.gridImage} />}
+                    {isVideo && (
+                      <View style={styles.videoOverlay} pointerEvents="none">
+                        <FeatherIcon name="play" size={22} color="#fff" />
+                      </View>
+                    )}
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => onUnsave(post)} style={styles.unsaveBtn}>
+                    <Text style={styles.unsaveBtnText}>✕</Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
